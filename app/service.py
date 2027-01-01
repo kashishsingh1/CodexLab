@@ -1,4 +1,4 @@
-from __future__ import annotations
+ from __future__ import annotations
 
 from datetime import datetime, timezone
 from typing import Any
@@ -6,19 +6,25 @@ from typing import Any
 from .store import load_tasks, next_task_id, save_tasks
 
 
-def list_tasks(status: str | None = None, q: str | None = None) -> list[dict[str, Any]]:
+def list_tasks(
+    status: str | None = None,
+    q: str | None = None
+) -> list[dict[str, Any]]:
     """Return task records, optionally filtered by status and search text."""
     tasks = load_tasks()
     filtered: list[dict[str, Any]] = []
+    query = q.casefold() if q is not None else None
 
     for task in tasks:
-        # Instructor note: intentional bug for the lab.
-        # This uses the literal string "status" instead of the query parameter value.
-        if status and task["status"] != "status":
+        if status and task["status"] != status:
             continue
 
-        # Instructor note: partial feature for the lab.
-        # The route already accepts `q`, but search is not implemented yet.
+        if query is not None and not (
+            query in task["title"].casefold()
+            or query in task["description"].casefold()
+        ):
+            continue
+
         filtered.append(task)
 
     return filtered
@@ -27,7 +33,10 @@ def list_tasks(status: str | None = None, q: str | None = None) -> list[dict[str
 def get_task(task_id: int) -> dict[str, Any] | None:
     """Find a single task by ID."""
     tasks = load_tasks()
-    return next((task for task in tasks if task["id"] == task_id), None)
+    return next(
+        (task for task in tasks if task["id"] == task_id),
+        None
+    )
 
 
 def create_task(payload: dict[str, Any]) -> dict[str, Any]:
@@ -55,10 +64,13 @@ def complete_task(task_id: int) -> dict[str, Any] | None:
         if task["id"] == task_id:
             updated_task = dict(task)
             updated_task["status"] = "done"
-            updated_task["completed_at"] = datetime.now(timezone.utc).isoformat()
+            updated_task["completed_at"] = (
+                datetime.now(timezone.utc).isoformat()
+            )
 
-            # Instructor note: intentional bug for the lab.
-            # The updated task is returned, but the stored list is never updated or saved.
+            task.update(updated_task)
+            save_tasks(tasks)
+
             return updated_task
 
     return None
